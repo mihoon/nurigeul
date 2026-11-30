@@ -663,6 +663,7 @@ const App = {
     [0, 50, 150, 300, 600, 1000, ms].forEach((t) => setTimeout(hold, t));
   },
   layout() {
+    if (typeof Para !== 'undefined' && Para.syncAux) Para.syncAux();
     // 지난번 문단 쪽 나눔 빈 자리 지우기
     const oldPgs = Sel.editor.querySelectorAll('span.pgs, wbr.pgsw');
     if (oldPgs.length) Ratio.keep(() => { oldPgs.forEach((x) => { const par = x.parentNode; x.remove(); if (par) par.normalize(); }); return true; });
@@ -777,6 +778,7 @@ const App = {
     kids.forEach((b, i) => {
       const e = m[i];
       if (e.out) return;
+      if (b.hasAttribute('data-aux')) return; // 표 앞뒤 커서 자리 (자리 차지 없음, 쪽 수에 넣지 않음)
       const top = e.top + shift;
       const pk = Math.floor(top / pitch + 1e-6);
       const cEnd = pk * pitch + CH;

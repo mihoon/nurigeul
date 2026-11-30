@@ -444,10 +444,21 @@ const Para = {
       Sel.caretInto(p);
     }
     // 문서 끝이 표/쪽 나누기이면 뒤에 빈 문단
+    // (표 앞뒤 빈 문단은 커서를 둘 자리일 뿐 — data-aux: 화면에서 자리를 차지하지 않고, 쪽 수에 넣지 않고, 저장하지 않음. 글을 치면 보통 문단이 됨)
     const last = ed.lastElementChild;
-    if (last && (last.tagName === 'TABLE' || last.classList.contains('pagebreak'))) ed.append(h('p', {}, h('br')));
+    if (last && (last.tagName === 'TABLE' || last.classList.contains('pagebreak'))) ed.append(h('p', { 'data-aux': last.tagName === 'TABLE' ? '' : null }, h('br')));
     const first = ed.firstElementChild;
-    if (first && first.tagName === 'TABLE') ed.insertBefore(h('p', {}, h('br')), first);
+    if (first && first.tagName === 'TABLE') ed.insertBefore(h('p', { 'data-aux': '' }, h('br')), first);
+    Para.syncAux();
+  },
+  isEmptyP(p) { return !p.textContent.replace(/\u200b/g, '').trim() && !p.querySelector('img, table, .nobj, .tab, .pnnew, .pnhide, .fignum'); },
+  // 커서 자리 문단에 글을 쳤거나 표 앞뒤가 아니게 되면 보통 문단으로
+  syncAux() {
+    for (const p of Sel.editor.querySelectorAll(':scope > p[data-aux]')) {
+      const nx = p.nextElementSibling, pv = p.previousElementSibling;
+      const edge = (!pv && nx && nx.tagName === 'TABLE') || (!nx && pv && pv.tagName === 'TABLE');
+      if (!edge || !this.isEmptyP(p)) p.removeAttribute('data-aux');
+    }
   },
 };
 

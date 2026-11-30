@@ -44,6 +44,7 @@ const Model = {
           colsEnd = true;
           continue;
         }
+        if (n.nodeType === 1 && n.tagName === 'P' && n.hasAttribute('data-aux') && Para.isEmptyP(n)) continue; // 표 앞뒤 커서 자리는 저장하지 않음
         if (n.nodeType === 1 && n.tagName === 'TABLE') { flushLoose(); push(this.table(n)); continue; }
         if (n.nodeType === 1 && (n.tagName === 'UL' || n.tagName === 'OL')) { flushLoose(); visit(n, { type: n.tagName }); continue; }
         if (n.nodeType === 1 && isBlock(n) && n.tagName !== 'HR') {

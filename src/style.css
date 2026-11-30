@@ -464,3 +464,7 @@ body.printing ::selection { background: transparent !important; }
 #editor span.tsp { white-space: pre-wrap; }
 /* 내어쓰기(음수 들여쓰기) 문단은 첫 줄이 문단 상자 왼쪽 밖으로 나가므로 자르지 않음 */
 #editor p:has(span.tsp):not([style*="text-indent:-"]):not([style*="text-indent: -"]) { overflow-x: clip; }
+
+/* 표 앞뒤 커서 자리 문단: 자리를 차지하지 않음 (한글은 표가 문단 안 한 줄이라 앞뒤 빈 줄이 없음) */
+#editor > p[data-aux] { height: 0; min-height: 0 !important; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0; padding-bottom: 0; }
+@media print { #editor > p[data-aux] { display: none; } }
