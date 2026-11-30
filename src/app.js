@@ -1967,7 +1967,7 @@ App.updateToolbar = function () {
 // ================= 메뉴 =================
 const MENUS = [
   { name: '파일', key: 'F', items: ['file-new', 'file-new-window', 'file-open', '-', 'file-save', 'file-saveas', 'file-docx', 'file-pdf', 'file-image', '-', 'page-setup', 'file-print', '-', 'file-close', 'app-quit'] },
-  { name: '편집', key: 'E', items: ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'paste-text', '-', 'select-all', 'block', 'col-block', 'caret-add-up', 'caret-add-down', '-', 'delete-line', 'delete-eol', 'delete-word', '-', 'find', 'replace', 'find-next', 'goto', '-', 'shape-copy'] },
+  { name: '편집', key: 'E', items: ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'paste-text', '-', 'select-all', 'block', 'col-block', 'caret-add-up', 'caret-add-down', '-', 'delete-line', 'delete-eol', 'delete-word', '-', 'find', 'replace', 'find-next', 'goto', '-', 'shape-copy', 'obj-style-copy', 'obj-style-paste', 'obj-style-paste-size'] },
   { name: '보기', key: 'U', items: ['fullscreen', 'toggle-toolbar', '-', 'toggle-guides', 'toggle-paramarks', 'toggle-marks', 'toggle-hruler', 'toggle-vruler', '-', 'split-v', 'split-h', 'split-off', '-', 'lang-ko', 'lang-en', '-', 'zoom-in', 'zoom-out', 'zoom-100', 'zoom-width'] },
   { name: '입력', key: 'D', items: ['table-create', 'image-insert', 'textbox', '-', 'shape-line', 'shape-arrow', 'shape-darrow', 'shape-rect', 'shape-roundrect', 'shape-ellipse', 'shape-triangle', '-', 'wrap-inline', 'wrap-left', 'wrap-right', 'wrap-front', 'wrap-behind', 'object-props', 'image-crop', 'image-caption', 'shape-text', 'obj-group', 'obj-ungroup', '-', 'page-break', 'symbols', 'date-insert', 'link', '-', 'mm-mark'] },
   { name: '서식', key: 'J', items: ['char-shape', 'para-shape', 'tab-dialog', 'style-dlg', '-', 'bold', 'italic', 'underline', 'strike', 'sup', 'sub', 'normal-char', '-', 'size-up', 'size-down', 'spacing-wide', 'spacing-narrow', 'ratio-wide', 'ratio-narrow', 'lh-up', 'lh-down', '-', 'align-justify', 'align-left', 'align-center', 'align-right', 'align-distribute', '-', 'indent-first', 'outdent-first', 'margin-inc', 'margin-dec', '-', 'numbering', 'numbering-shape', 'num-restart', 'bullets', 'bullet-shape', 'list-deeper', 'list-shallower'] },
@@ -2073,12 +2073,12 @@ App.showContextMenu = function (e) {
   const obj = Img.objOf(e.target);
   const wrapItems = (list) => list.map(([w, l]) => ({ label: '배치: ' + l, checked: () => Shapes.currentWrap() === w, run: () => Commands.exec('obj-wrap', { wrap: w }) }));
   if (obj && Img.multi.length > 1 && Img.multi.includes(obj)) {
-    items.push('-', 'obj-group', ...wrapItems(Shapes.WRAPS), { label: '개체 지우기', key: 'Delete', run: () => Img.remove() });
+    items.push('-', 'obj-group', ...(Fmt.copiedObj ? ['obj-style-paste', 'obj-style-paste-size'] : []), ...wrapItems(Shapes.WRAPS), { label: '개체 지우기', key: 'Delete', run: () => Img.remove() });
   } else if (obj) {
     Img.select(obj);
     if (obj.dataset.kind === 'group') items.push('-', 'obj-ungroup');
     const isImg = obj.tagName === 'IMG';
-    items.push('-', Img.propsCmd(obj));
+    items.push('-', Img.propsCmd(obj), 'obj-style-copy', ...(Fmt.copiedObj ? ['obj-style-paste', 'obj-style-paste-size'] : []));
     if (isImg) items.push('image-crop', 'image-caption');
     if (Shapes.canHaveText(obj)) items.push({ label: obj.querySelector('.sh-text') ? '도형 안 글자 고치기' : '도형 안에 글자 넣기', run: () => Shapes.addText(obj) });
     items.push(...wrapItems(Shapes.WRAPS),

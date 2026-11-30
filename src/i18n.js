@@ -14,7 +14,7 @@ const I18N = {
     '되돌리기': 'Undo', '다시 실행': 'Redo', '오려 두기': 'Cut', '복사하기': 'Copy', '붙이기': 'Paste', '골라 붙이기 (텍스트만)': 'Paste Special (Text Only)',
     '모두 선택': 'Select All', '같은 낱말 모두 선택 (여러 커서)': 'Select All Occurrences (Multi-cursor)', '블록 설정': 'Block Selection', '한 줄 지우기': 'Delete Line',
     '줄 뒤 지우기': 'Delete to End of Line', '단어 지우기': 'Delete Word', '찾기…': 'Find…', '찾아 바꾸기…': 'Find and Replace…', '다시 찾기': 'Find Next',
-    '찾아가기…': 'Go To…', '모양 복사': 'Copy Format',
+    '찾아가기…': 'Go To…', '모양 복사': 'Copy Format', '개체 모양 복사': 'Copy Object Format', '개체 모양 붙이기': 'Paste Object Format', '개체 모양·크기 붙이기': 'Paste Object Format and Size',
     '쪽 윤곽 (쪽 경계 표시)': 'Page Outline (Page Boundaries)', '조판 부호 (문단 끝 표시)': 'Formatting Marks', '가로 눈금자': 'Horizontal Ruler',
     '세로 눈금자': 'Vertical Ruler', '확대': 'Zoom In', '축소': 'Zoom Out', '폭 맞춤': 'Fit Width', '언어: 한국어': 'Language: 한국어', '언어: English': 'Language: English',
     '표 만들기…': 'Create Table…', '그림 넣기…': 'Insert Picture…', '쪽 나누기': 'Page Break', '문자표…': 'Symbols…', '날짜 넣기': 'Insert Date',

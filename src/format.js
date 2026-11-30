@@ -235,6 +235,23 @@ const Fmt = {
   // 모양 복사 (Alt+C): 커서만 두면 복사, 블록을 잡으면 붙이기. 개체(그림·도형·글상자)는 개체 모양.
   copied: null,
   copiedObj: null,
+  // 개체 모양 복사 (오른쪽 클릭 메뉴): 고른 개체의 테두리·그림자·여백·선·면(+크기)
+  copyObjStyle(obj) {
+    obj = obj || Img.selected;
+    if (!obj) return;
+    this.copiedObj = Look.copy(obj);
+    status('개체 모양을 복사했습니다. 다른 개체를 고르고 오른쪽 클릭 → \'개체 모양 붙이기\'(또는 Alt+C)로 적용합니다.');
+  },
+  // 개체 모양 붙이기: withSize면 크기도 같게
+  pasteObjStyle(withSize) {
+    if (!this.copiedObj || !Img.selected) return;
+    const targets = Img.selection().filter((o) => o.isConnected);
+    History.checkpoint();
+    for (const t of targets) { Look.paste(t, this.copiedObj); if (withSize) Look.pasteSize(t, this.copiedObj); }
+    Img.drawBox();
+    App.changed();
+    status(`복사한 개체 모양${withSize ? '과 크기' : ''}를 ${targets.length > 1 ? targets.length + '개에 ' : ''}적용했습니다.`);
+  },
   async copyOrPasteShape() {
     const obj = Img.selected;
     if (obj) {

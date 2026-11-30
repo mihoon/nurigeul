@@ -57,6 +57,9 @@ const Commands = (() => {
   def('편집', 'replace', '찾아 바꾸기…', { keys: ['Ctrl+H', 'Ctrl+F2'], noHistory: true, run: () => Find.open(true) });
   def('편집', 'find-next', '다시 찾기', { keys: ['Ctrl+L'], noHistory: true, run: () => Find.next() });
   def('편집', 'goto', '찾아가기…', { keys: ['Alt+G'], noHistory: true, ask: () => Dialogs.goto(), run: (a) => App.gotoPage(a.page) });
+  def('편집', 'obj-style-copy', '개체 모양 복사', { enabled: () => !!Img.selected, run: () => Fmt.copyObjStyle() });
+  def('편집', 'obj-style-paste', '개체 모양 붙이기', { enabled: () => !!Img.selected && !!Fmt.copiedObj, run: () => Fmt.pasteObjStyle(false) });
+  def('편집', 'obj-style-paste-size', '개체 모양·크기 붙이기', { enabled: () => !!Img.selected && !!Fmt.copiedObj, run: () => Fmt.pasteObjStyle(true) });
   def('편집', 'shape-copy', '모양 복사', { keys: ['Alt+C'], run: () => Fmt.copyOrPasteShape() });
 
   // ================= 보기 =================

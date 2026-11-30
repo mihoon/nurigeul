@@ -119,7 +119,19 @@ const Look = {
     const o = {};
     for (const k of this.KEYS) if (el.dataset[k] != null) o[k] = el.dataset[k];
     o.$kind = el.tagName === 'IMG' ? 'img' : el.tagName === 'TABLE' ? 'table' : 'obj';
+    // 크기 (모양·크기 붙이기용)
+    const z = App.zoom || 1, r = el.getBoundingClientRect();
+    o.$w = parseFloat(el.style.width) || r.width / z;
+    o.$h = parseFloat(el.style.height) || parseFloat(el.style.minHeight) || r.height / z;
     return o;
+  },
+  // 복사해 둔 개체 크기를 이 개체에 (그림은 자른 상태를 유지한 채 보이는 크기만)
+  pasteSize(el, o) {
+    if (!o || !(o.$w > 0) || !(o.$h > 0) || el.tagName === 'TABLE') return;
+    if (Shapes.isObj(el)) { Shapes.applyProps(el, { w: U.px2mm(o.$w), hh: U.px2mm(o.$h) }); return; }
+    el.style.width = Math.round(o.$w) + 'px';
+    el.style.height = Math.round(o.$h) + 'px';
+    if (typeof Img !== 'undefined') Img.syncFig(el);
   },
   paste(el, o) {
     for (const k of this.KEYS) {
