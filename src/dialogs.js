@@ -229,19 +229,58 @@ const Dialogs = {
   async paraShape() {
     const b = Sel.block();
     if (!b) return null;
-    const cs = getComputedStyle(b);
-    const st = Fmt.state();
+    // 블록으로 여러 문단을 골랐으면: 문단마다 값을 읽어, 모두 같은 항목만 값을 보이고 다른 항목은 비워 둠 (한글처럼).
+    // 그리고 바꾼 항목만 적용 → 고른 문단들의 다른 속성은 각자 그대로
+    let blocks = Sel.blocks().filter((x) => x && x !== Sel.editor && !/^(TD|TH)$/.test(x.tagName));
+    if (!blocks.length) blocks = [b];
     const pt = (v) => Math.round(U.px2pt(parseFloat(v) || 0) * 10) / 10;
-    return Dialog.form('문단 모양', [
-      { name: 'align', label: '정렬 방식', type: 'select', value: st.align === 'start' ? 'justify' : st.align, options: [['justify', '양쪽 정렬'], ['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬'], ['distribute', '배분 정렬']] },
-      // 한글처럼: 왼쪽 여백 = 첫 줄이 시작하는 자리 기준 (내어쓰기는 둘째 줄부터 그만큼 더 들어감)
-      { name: 'left', label: '왼쪽 여백', type: 'number', value: Math.max(0, Math.round((pt(cs.marginLeft) - Math.max(0, -pt(cs.textIndent))) * 10) / 10), step: 1, min: 0, suffix: 'pt' },
-      { name: 'right', label: '오른쪽 여백', type: 'number', value: pt(cs.marginRight), step: 1, suffix: 'pt' },
-      { name: 'indent', label: '첫 줄 (들여쓰기+/내어쓰기−)', type: 'number', value: pt(cs.textIndent), step: 1, suffix: 'pt' },
-      { name: 'lineHeight', label: '줄 간격', type: 'number', value: st.lineHeight, min: 50, max: 500, step: 5, suffix: '%' },
-      { name: 'before', label: '문단 위', type: 'number', value: Math.round((pt(cs.marginTop) + pt(cs.paddingTop)) * 10) / 10, step: 1, min: 0, suffix: 'pt' },
-      { name: 'after', label: '문단 아래', type: 'number', value: Math.round((pt(cs.marginBottom) + pt(cs.paddingBottom)) * 10) / 10, step: 1, min: 0, suffix: 'pt' },
-    ], { okLabel: '설정', width: 400 }).then((v) => (v ? { ...v, hwpLeft: true } : v));
+    const r1 = (x) => Math.round(x * 10) / 10;
+    const read = (el) => {
+      const cs = getComputedStyle(el);
+      let align = cs.textAlign;
+      if (el.classList.contains('align-distribute')) align = 'distribute';
+      if (align === 'start') align = 'justify';
+      if (align === 'end') align = 'right';
+      return {
+        align,
+        // 한글처럼: 왼쪽 여백 = 첫 줄이 시작하는 자리 기준 (내어쓰기는 둘째 줄부터 그만큼 더 들어감)
+        left: Math.max(0, r1(pt(cs.marginLeft) - Math.max(0, -pt(cs.textIndent)))),
+        right: pt(cs.marginRight),
+        indent: pt(cs.textIndent),
+        lineHeight: lineHeightPct(el),
+        before: r1(pt(cs.marginTop) + pt(cs.paddingTop)),
+        after: r1(pt(cs.marginBottom) + pt(cs.paddingBottom)),
+      };
+    };
+    const all = blocks.map(read);
+    const init = {}, mixed = {};
+    for (const k of Object.keys(all[0])) {
+      const same = all.every((o) => (typeof o[k] === 'number' ? Math.abs(o[k] - all[0][k]) < 0.05 : o[k] === all[0][k]));
+      mixed[k] = !same;
+      init[k] = same ? all[0][k] : '';
+    }
+    const many = blocks.length > 1;
+    const num = (name, label, extra) => ({ name, label, type: 'number', value: init[name], placeholder: mixed[name] ? '여러 값' : '', step: 1, suffix: 'pt', ...extra });
+    const alignOpts = [['justify', '양쪽 정렬'], ['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬'], ['distribute', '배분 정렬']];
+    const v = await Dialog.form('문단 모양', [
+      { name: 'align', label: '정렬 방식', type: 'select', value: mixed.align ? '' : init.align, options: mixed.align ? [['', '여러 가지 (그대로 둠)'], ...alignOpts] : alignOpts },
+      num('left', '왼쪽 여백', { min: 0 }),
+      num('right', '오른쪽 여백'),
+      num('indent', '첫 줄 (들여쓰기+/내어쓰기−)'),
+      num('lineHeight', '줄 간격', { min: 50, max: 500, step: 5, suffix: '%' }),
+      num('before', '문단 위', { min: 0 }),
+      num('after', '문단 아래', { min: 0 }),
+    ], { okLabel: '설정', width: 400, note: many ? `고른 문단 ${blocks.length}개: 바꾼 항목만 적용되고, 나머지 속성은 문단마다 그대로 남습니다. 빈 칸은 문단마다 값이 달라 그대로 둡니다.` : undefined });
+    if (!v) return null;
+    // 바꾼 항목만
+    const out = { hwpLeft: true };
+    for (const k of Object.keys(init)) {
+      const x = v[k];
+      if (x == null || x === '') continue;
+      if (!mixed[k] && (typeof init[k] === 'number' ? Math.abs(+x - init[k]) < 0.001 : x === init[k])) continue;
+      out[k] = x;
+    }
+    return out;
   },
   async pageSetup() {
     const p = App.page;
@@ -524,7 +563,7 @@ const Dialogs = {
     Dialog.open({
       title: '누리글 정보', width: 420,
       body: h('div', { style: { lineHeight: 1.7 } },
-        h('div', { style: { fontSize: '18px', fontWeight: 'bold' } }, '누리글 1.5.84'),
+        h('div', { style: { fontSize: '18px', fontWeight: 'bold' } }, '누리글 1.5.85'),
         h('div', {}, '아래아한글 단축키 체계를 따르는 가벼운 문서 편집기'),
         h('div', { class: 'note' }, 'HWPX 열기/저장 · HWP 열기(HWPX로 변환) · DOCX/PDF 내보내기 · 표 · 그림 · 키 매크로 · 메일머지')),
       buttons: [{ label: '확인', primary: true }],

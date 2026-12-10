@@ -391,7 +391,7 @@ const Fmt = {
         b.classList.toggle('align-distribute', p.align === 'distribute');
         b.style.textAlign = p.align === 'distribute' ? '' : p.align;
       }
-      if (p.hwpLeft) {
+      if (p.hwpLeft && p.left == null && p.indent == null) { /* 여백·첫 줄은 그대로 */ } else if (p.hwpLeft) {
         // 한글 모델: 왼쪽 여백 L(첫 줄 시작), 첫 줄 값 I → CSS margin-left = L + 내어쓰기, text-indent = I
         const cs = getComputedStyle(b);
         const I0 = U.px2pt(parseFloat(cs.textIndent) || 0), M0 = U.px2pt(parseFloat(cs.marginLeft) || 0);
