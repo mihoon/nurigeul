@@ -39,6 +39,7 @@ const Tabs = {
     App.untitled = st.untitled;
     Sel.editor.classList.toggle('md-doc', /\.(md|markdown)$/i.test(st.fileName || ''));
     Sel.editor.classList.toggle('docx-doc', /\.docx$/i.test(st.fileName || ''));
+    App.composing = false;
     Sel.editor.innerHTML = st.html;
     History.importState(st.history);
     App.dirty = st.dirty;

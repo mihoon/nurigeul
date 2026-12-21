@@ -126,6 +126,7 @@ const App = {
   // ================= 문서 =================
   setHtml(html) {
     const ed = Sel.editor;
+    this.composing = false; // 새 글을 넣으면 하던 조합은 끝난 것 (안 풀리면 장평·줄 맞춤이 그려지지 않음)
     ed.innerHTML = html || '<p><br></p>';
     // 표 셀에 문단 보장
     ed.querySelectorAll('td, th').forEach((td) => { if (!td.firstElementChild || !isBlock(td.firstElementChild)) { const p = h('p'); while (td.firstChild) p.append(td.firstChild); if (!p.firstChild) p.append(h('br')); td.append(p); } });
@@ -1477,7 +1478,10 @@ App.bindEvents = function () {
     }
   });
   ed.addEventListener('compositionstart', () => { App.composing = true; if (MultiSel.active) MultiSel.compStart(); });
-  ed.addEventListener('compositionupdate', (e) => { if (MultiSel.active) MultiSel.compUpdate(e.data || ''); });
+  ed.addEventListener('compositionupdate', (e) => { App.composing = true; if (MultiSel.active) MultiSel.compUpdate(e.data || ''); });
+  // 조합 끝(compositionend)이 오지 않는 경우(조합 중 파일 열기·탭 바꾸기·대화 상자 등): 조합이 아닌 키·포커스 이동이면 조합 끝으로 봄
+  ed.addEventListener('keydown', (e) => { if (!e.isComposing && e.keyCode !== 229) App.composing = false; }, true);
+  ed.addEventListener('focusout', () => { App.composing = false; });
   ed.addEventListener('compositionend', (e) => {
     App.composing = false;
     if (Macro.active && e.data) Macro.text(e.data);
@@ -2384,3 +2388,13 @@ function sanitizeHtml(html) {
 }
 
 window.addEventListener('DOMContentLoaded', () => App.init().catch((e) => { console.error(e); alert('초기화 오류: ' + e.message); }));
+
+// 한글 조합 중 표시: 조합 이벤트가 끊긴 채 남지 않게 (마지막 조합 이벤트에서 15초가 지나면 조합이 아닌 것으로 봄)
+(function () {
+  let on = false, t = 0;
+  Object.defineProperty(App, 'composing', {
+    configurable: true,
+    get() { return on && Date.now() - t < 15000; },
+    set(v) { on = !!v; t = Date.now(); },
+  });
+})();
