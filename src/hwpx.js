@@ -757,7 +757,25 @@ const HWPX = (() => {
       let cur = '';
       let hasContent = false;
       const out = [];
+      // 글 줄이 모두 표보다 위에 있는 '아래로 띄운 자리차지 표' (문단 끝에 내보냄)
+      const deferred = [];
+      const segs0 = (() => { const l = kids(p, 'linesegarray')[0]; return l ? kids(l, 'lineseg') : []; })();
+      const aboveH = segs0.length ? U.hwp2px(Math.max(...segs0.map((x) => num(x.getAttribute('vertpos'), 0) + num(x.getAttribute('vertsize'), 0) + num(x.getAttribute('spacing'), 0)))) : 0;
+      const aboveTbl = (t) => {
+        const ps = kids(t, 'pos')[0];
+        if (!ps || ps.getAttribute('treatAsChar') === '1' || (ps.getAttribute('vertRelTo') || 'PARA') !== 'PARA') return false;
+        if ((t.getAttribute('textWrap') || 'TOP_AND_BOTTOM') !== 'TOP_AND_BOTTOM') return false;
+        const off = num(ps.getAttribute('vertOffset'), 0);
+        if (!(off > 0) || !segs0.length) return false;
+        // 모든 글 줄이 표 위쪽(띄운 거리 안)에서 시작
+        return segs0.every((x) => num(x.getAttribute('vertpos'), 0) < off);
+      };
       const flushPara = (force) => {
+        // 가운데·오른쪽 정렬 문단 끝의 빈칸: 한글은 정렬에 넣지 않고 밑줄도 긋지 않음 → 지움 (그대로 두면 글이 왼쪽으로 쏠림)
+        if (pp && (pp.align === 'CENTER' || pp.align === 'RIGHT')) {
+          let prev;
+          do { prev = cur; cur = cur.replace(/(?:[ \u00a0\u3000]|&nbsp;)+((?:<\/span>)*)$/, '$1'); } while (cur !== prev);
+        }
         if (hasContent || force) out.push(`<p${attrs}>${keepSpaces(cur) || '<br>'}</p>`);
         cur = ''; hasContent = false;
       };
@@ -838,7 +856,14 @@ const HWPX = (() => {
           } else if (n === 'tab') { cur += wrap('\t'); hasContent = true; }
           else if (n === 'lineBreak') { cur += '<br>'; hasContent = true; }
           else if (n === 'dutmal') { cur += wrap(dutmalHtml(node)); hasContent = true; }
-          else if (n === 'tbl') {
+          else if (n === 'tbl' && aboveTbl(node)) {
+            // 문단 기준으로 아래로 띄운 자리차지 표인데, 그 문단의 글 줄이 모두 표 위쪽에 있음:
+            // 한글은 글(제목 등)을 표 위에 그리고 표는 그 아래 → 글 문단을 먼저, 표는 문단 끝에 (띄운 거리에서 글 줄 높이만큼 뺌)
+            let th = tableHtml(node, ctx, pp);
+            const vs = Math.max(0, Math.round(U.hwp2px(num((kids(node, 'pos')[0]).getAttribute('vertOffset'), 0)) - aboveH));
+            th = th.replace(/ data-vshift="[^"]*"/, '').replace('<table', vs ? `<table data-vshift="${vs}"` : '<table');
+            deferred.push(th);
+          } else if (n === 'tbl') {
             flushPara(false);
             // 한 문단에 붙은 두 번째 이후 표 (앞 표가 여러 쪽에 걸치면 한글은 다음 쪽에서 시작)
             let th = tableHtml(node, ctx, pp);
@@ -903,6 +928,7 @@ const HWPX = (() => {
         }
         flushPara(true);
       }
+      if (deferred.length) out.push(...deferred);
       html += out.join('');
     });
     return html;
@@ -1321,7 +1347,22 @@ const HWPX = (() => {
     const nrows = Math.max(num(tbl.getAttribute('rowCnt'), 0), ...cells.map((c) => c.r + c.rs));
     // 칸 너비 계산
     const widths = Array(ncols).fill(0);
-    cells.filter((c) => c.cs === 1).forEach((c) => { widths[c.c] = Math.max(widths[c.c], c.w); });
+    // 칸 경계 위치를 셀 너비로 이어서 계산 (셀마다 '경계 c → 경계 c+cs = 너비'): 합친 셀이 많아도 한글과 같은 칸 나눔
+    {
+      const bx = Array(ncols + 1).fill(null);
+      bx[0] = 0;
+      for (let pass = 0, changed = true; changed && pass < ncols + 5; pass++) {
+        changed = false;
+        for (const c of cells) {
+          const a = c.c, b = c.c + c.cs;
+          if (b > ncols || !(c.w > 0)) continue;
+          if (bx[a] != null && bx[b] == null) { bx[b] = bx[a] + c.w; changed = true; }
+          else if (bx[b] != null && bx[a] == null) { bx[a] = bx[b] - c.w; changed = true; }
+        }
+      }
+      for (let i = 0; i < ncols; i++) if (bx[i] != null && bx[i + 1] != null && bx[i + 1] - bx[i] > 0.5) widths[i] = bx[i + 1] - bx[i];
+    }
+    cells.filter((c) => c.cs === 1).forEach((c) => { if (!widths[c.c]) widths[c.c] = c.w; });
     for (let pass = 0; pass < 3; pass++) {
       cells.filter((c) => c.cs > 1).forEach((c) => {
         const idx = Array.from({ length: c.cs }, (_, i) => c.c + i);

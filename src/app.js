@@ -140,10 +140,16 @@ const App = {
     ed.querySelectorAll('td[data-diag]').forEach((td) => Table.paintDiag(td));
     TabStops.wrapAll(ed);
     this.layout();
-    this.resolveFloats();
+    this.resolveFloats(false);
+    // 글꼴이 다 읽힌 뒤 다시 (글꼴에 따라 문단이 다른 쪽으로 가면 '종이 기준' 그림의 쪽도 달라짐)
+    if (ed.querySelector('[data-voff]')) {
+      const again = () => { if (!ed.querySelector('[data-voff]')) return; this.layout(); this.resolveFloats(true); };
+      (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(again, 120));
+      setTimeout(again, 1200);
+    }
   },
   // HWPX에서 불러온 글 앞/뒤 그림의 위치를 편집기 좌표로
-  resolveFloats() {
+  resolveFloats(final = true) {
     const ed = Sel.editor;
     const imgs = ed.querySelectorAll('[data-voff]');
     if (!imgs.length) return;
@@ -170,7 +176,7 @@ const App = {
       x = baseX + (d.halign === 'CENTER' ? (areaW - w) / 2 + hoff : d.halign === 'RIGHT' ? areaW - w - hoff : hoff);
       img.style.left = Math.round(x) + 'px';
       img.style.top = Math.round(y) + 'px';
-      ['vrel', 'hrel', 'valign', 'halign', 'voff', 'hoff'].forEach((n) => delete d[n]);
+      if (final) ['vrel', 'hrel', 'valign', 'halign', 'voff', 'hoff'].forEach((n) => delete d[n]);
       if (img.tagName === 'TABLE') Shapes.reanchorTable(img);
     });
   },
@@ -724,7 +730,11 @@ const App = {
       const lh = parseFloat(cs.lineHeight), fs = parseFloat(cs.fontSize) || 0;
       const lead = lh > fs && !ed.classList.contains('docx-doc') ? lh - fs : 0; // 워드는 줄 높이 전체가 들어가야 그 쪽에 둠
       const pb = parseFloat(cs.paddingBottom) || 0; // 한글 '문단 아래' 간격은 padding-bottom으로 들어옴
-      return { top: b.offsetTop - mt, h: b.offsetHeight + mt + mb, mt, mb: mb + pb, lead, out: cs.position === 'absolute' || cs.float !== 'none' };
+      // 앞 블록의 아래 바깥 여백과 겹침(margin collapse): 이 블록을 다음 쪽으로 밀 때 그만큼 더 띄워야 쪽 맨 위에 정확히 옴
+      const pv = b.previousElementSibling;
+      const pmb = pv ? parseFloat(getComputedStyle(pv).marginBottom) || 0 : 0;
+      const col = Math.max(0, pmb - Math.max(0, mt));
+      return { top: b.offsetTop - mt, h: b.offsetHeight + mt + mb, mt, mb: mb + pb, lead, col, out: cs.position === 'absolute' || cs.float !== 'none' };
     });
     const TOL = Math.min(14, CH * 0.015);
     // 꼬리말이 없으면 한글은 표의 마지막 줄이 꼬리말 자리까지 내려가도 그 쪽에 둠
@@ -788,7 +798,7 @@ const App = {
         const rows = Array.from(b.tBodies[0].rows);
         const r0 = rows[0];
         let gap = 0;
-        if (top > pk * pitch + 1 && (top >= cEnd - 0.5 || (top + r0.offsetTop + r0.offsetHeight > cEnd + 0.5 && r0.offsetHeight <= CH))) gap = (pk + 1) * pitch - top;
+        if (top > pk * pitch + 1 && (top >= cEnd - 0.5 || (top + e.mt + r0.offsetTop + r0.offsetHeight > cEnd + TOLT && r0.offsetHeight <= CH))) gap = (pk + 1) * pitch - top;
         // 한글: 같은 문단에 붙은 앞 표가 여러 쪽에 걸쳐 있으면 이 표는 다음 쪽에서 시작
         let pv = b.previousElementSibling;
         while (pv && pv.tagName === 'P' && !pv.textContent.replace(/\u200b/g, '').trim()) pv = pv.previousElementSibling; // 첫 표 아래 빈 문단은 건너뜀
@@ -796,7 +806,7 @@ const App = {
         // 다음 쪽으로 넘어간 표는 한글처럼 본문 맨 위에 붙임 (문단 기준 세로 띄움은 원래 쪽에서만 의미가 있음)
         const drop = gap > 0 ? Math.min(+b.dataset.vshift || 0, e.mt) : 0;
         const mt = e.mt - drop;
-        if (gap > 0) rules.push(print ? `${sel}{break-before:page;margin-top:${mt.toFixed(1)}px !important}` : `${sel}{margin-top:${(mt + gap).toFixed(1)}px !important}`);
+        if (gap > 0) rules.push(print ? `${sel}{break-before:page;margin-top:${mt.toFixed(1)}px !important}` : `${sel}{margin-top:${(mt + gap + (e.col || 0)).toFixed(1)}px !important}`);
         let extra = 0;
         // 줄 경계마다 합친 셀(세로)이 걸쳐 있는지: 한글은 합친 셀을 가르지 않는 경계에서 먼저 나눔
         const crossed = new Array(rows.length + 1).fill(false);
@@ -907,7 +917,7 @@ const App = {
         const sel = `#editor > :nth-child(${i + 1})`;
         // (문단도 ::before가 아닌 margin으로 띄움 — ::before가 첫 줄이 되면 내어쓰기·들여쓰기가 사라짐)
         if (print) rules.push(`${sel}{break-before:page}`);
-        else rules.push(`${sel}{margin-top:${(e.mt + gap).toFixed(1)}px !important}`);
+        else rules.push(`${sel}{margin-top:${(e.mt + gap + (e.col || 0)).toFixed(1)}px !important}`);
         shift += gap;
       }
       shift += pgs;
@@ -943,6 +953,18 @@ const App = {
         }
         return true;
       });
+    }
+    // 글 앞/뒤로 띄운 개체(그림·도형·글상자)의 인쇄 위치: 화면은 쪽마다 쪽 사이 틈이 있는 좌표(pitch), 인쇄는 틈 없이 쪽 본문 높이(PP)마다
+    if (paged) {
+      let fi = 0;
+      for (const o of ed.querySelectorAll('[data-wrap="front"], [data-wrap="behind"]')) {
+        if (getComputedStyle(o).position !== 'absolute' || o.offsetParent !== ed) { o.removeAttribute('data-pfx'); continue; }
+        const y = parseFloat(o.style.top) || 0;
+        const k = Math.floor((y + 1) / pitch);
+        if (k <= 0) { o.removeAttribute('data-pfx'); continue; }
+        o.setAttribute('data-pfx', String(++fi));
+        prn.rules.push(`#editor [data-pfx="${fi}"]{top:${(k * PP + (y - k * pitch)).toFixed(1)}px !important}`);
+      }
     }
     gapCss.textContent = (scr.rules.length ? `@media screen{${scr.rules.join('')}}` : '') + (prn.rules.length ? `@media print{${prn.rules.join('')}}` : '');
     if (this._keepScroll && Date.now() < this._keepScroll.until) $('#workspace').scrollTop = this._keepScroll.top;
