@@ -161,7 +161,7 @@ const App = {
       const d = img.dataset;
       const anchor = img.tagName === 'TABLE' ? img : img.parentElement.closest('p, li, td') || ed;
       const aTop = (anchor.getBoundingClientRect().top - er.top) / this.zoom;
-      const k = this.pageOfY(aTop);
+      const k = this.pageOfY(aTop + 2); // 쪽 맨 위로 민 문단은 소수점 반올림으로 앞 쪽 끝에 걸릴 수 있음
       const w = parseFloat(img.style.width) || img.naturalWidth || img.offsetWidth, hh = parseFloat(img.style.height) || parseFloat(img.style.minHeight) || img.naturalHeight || img.offsetHeight;
       let y, x;
       const voff = +d.voff || 0, hoff = +d.hoff || 0;
@@ -670,6 +670,13 @@ const App = {
   },
   layout() {
     if (typeof Para !== 'undefined' && Para.syncAux) Para.syncAux();
+    // 문단 위에서 아래로 띄운 자리차지 표(한글 vertOffset): 표 윗변은 바로 앞 글 문단의 윗변에서 그 거리만큼 — 글 줄 높이와 상관없이
+    for (const t of Sel.editor.querySelectorAll(':scope > table[data-voffp]')) {
+      const pv = t.previousElementSibling;
+      if (!pv || pv.tagName !== 'P') { delete t.dataset.voffp; continue; }
+      const want = Math.round((+t.dataset.voffp - pv.offsetHeight) * 10) / 10;
+      if (Math.abs((+t.dataset.vshift || 0) - want) > 0.3) { t.dataset.vshift = String(want); Look.apply(t); }
+    }
     // 지난번 문단 쪽 나눔 빈 자리 지우기
     const oldPgs = Sel.editor.querySelectorAll('span.pgs, wbr.pgsw');
     if (oldPgs.length) Ratio.keep(() => { oldPgs.forEach((x) => { const par = x.parentNode; x.remove(); if (par) par.normalize(); }); return true; });
@@ -738,7 +745,15 @@ const App = {
     });
     const TOL = Math.min(14, CH * 0.015);
     // 꼬리말이 없으면 한글은 표의 마지막 줄이 꼬리말 자리까지 내려가도 그 쪽에 둠
-    const TOLT = this.docSettings && this.docSettings.footer ? TOL : Math.max(TOL, U.mm2px(p.footer || 0));
+    const TOLT0 = this.docSettings && this.docSettings.footer ? TOL : Math.max(TOL, U.mm2px(p.footer || 0));
+    // 한글 파일의 표: 글꼴 차이로 한글보다 커진 높이만큼(쪽 높이의 4%까지)은 쪽 끝에서 더 봐줌 — 한글에서 한 쪽에 들어간 표가 다음 쪽으로 넘어가지 않게
+    const tblExtra = new Map();
+    let XT = 0;
+    for (const t of ed.querySelectorAll(':scope > table[data-hwph]')) {
+      const x = Math.min(CH * 0.04, Math.max(0, t.offsetHeight - +t.dataset.hwph));
+      if (x > 0.5) { tblExtra.set(t, x); XT = Math.max(XT, x); }
+    }
+    const TOLT = TOLT0 + XT; // 인쇄 쪽 본문 높이에도 (표가 인쇄에서 잘리지 않게)
     this.printTol = TOLT;
     this.blockPage = new WeakMap();
     this.rowSplit = new WeakMap();
@@ -795,6 +810,8 @@ const App = {
       // 표: 한글처럼 줄 단위로 나눠 다음 쪽으로 이어 감 (쪽 경계에 걸친 줄은 통째로 다음 쪽 맨 위로)
       if (paged && b.tagName === 'TABLE' && b.tBodies.length === 1 && !b.querySelector(':scope > tr') && b.tBodies[0].rows.length) {
         const sel = `#editor > :nth-child(${i + 1})`;
+        // 한글 파일의 표: 글꼴 차이로 한글보다 커진 높이만큼(쪽 높이의 4%까지)은 쪽 끝에서 더 봐줌 — 한글에서 한 쪽에 들어간 표가 넘어가지 않게
+        const TOLT = TOLT0 + (tblExtra.get(b) || 0);
         const rows = Array.from(b.tBodies[0].rows);
         const r0 = rows[0];
         let gap = 0;
@@ -804,7 +821,7 @@ const App = {
         while (pv && pv.tagName === 'P' && !pv.textContent.replace(/\u200b/g, '').trim()) pv = pv.previousElementSibling; // 첫 표 아래 빈 문단은 건너뜀
         if (!gap && b.dataset.samepara && prevTbl && prevTbl.el === pv && prevTbl.end > prevTbl.start && top > pk * pitch + 1) gap = (pk + 1) * pitch - top;
         // 다음 쪽으로 넘어간 표는 한글처럼 본문 맨 위에 붙임 (문단 기준 세로 띄움은 원래 쪽에서만 의미가 있음)
-        const drop = gap > 0 ? Math.min(+b.dataset.vshift || 0, e.mt) : 0;
+        const drop = gap > 0 ? Math.max(0, Math.min(+b.dataset.vshift || 0, e.mt)) : 0;
         const mt = e.mt - drop;
         if (gap > 0) rules.push(print ? `${sel}{break-before:page;margin-top:${mt.toFixed(1)}px !important}` : `${sel}{margin-top:${(mt + gap + (e.col || 0)).toFixed(1)}px !important}`);
         let extra = 0;

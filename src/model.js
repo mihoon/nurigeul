@@ -277,7 +277,7 @@ const Model = {
       };
     });
     const wrap = table.dataset.wrap || 'inline';
-    const out = { t: 'table', nr: g.nr, nc: g.nc, widths: g.widths, heights, align, cells, wrap, shift: align === 'left' ? +table.dataset.shift || 0 : 0, vshift: +table.dataset.vshift || 0, samepara: !!table.dataset.samepara, pb: table.dataset.pb || '', ...Look.model(table), ...(table.dataset.z ? { z: +table.dataset.z } : {}) };
+    const out = { t: 'table', nr: g.nr, nc: g.nc, widths: g.widths, heights, align, cells, wrap, shift: align === 'left' ? +table.dataset.shift || 0 : 0, vshift: Math.max(0, +table.dataset.vshift || 0), samepara: !!table.dataset.samepara, pb: table.dataset.pb || '', ...Look.model(table), ...(table.dataset.z ? { z: +table.dataset.z } : {}) };
     if (wrap === 'front' || wrap === 'behind') { out.x = parseFloat(table.style.left) || 0; out.y = parseFloat(table.style.top) || 0; }
     return out;
   },

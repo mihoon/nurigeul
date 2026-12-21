@@ -861,7 +861,7 @@ const HWPX = (() => {
             // 한글은 글(제목 등)을 표 위에 그리고 표는 그 아래 → 글 문단을 먼저, 표는 문단 끝에 (띄운 거리에서 글 줄 높이만큼 뺌)
             let th = tableHtml(node, ctx, pp);
             const vs = Math.max(0, Math.round(U.hwp2px(num((kids(node, 'pos')[0]).getAttribute('vertOffset'), 0)) - aboveH));
-            th = th.replace(/ data-vshift="[^"]*"/, '').replace('<table', vs ? `<table data-vshift="${vs}"` : '<table');
+            th = th.replace(/ data-vshift="[^"]*"/, '').replace('<table', `<table data-voffp="${Math.round(U.hwp2px(num((kids(node, 'pos')[0]).getAttribute('vertOffset'), 0)) * 10) / 10}"${vs ? ` data-vshift="${vs}"` : ''}`);
             deferred.push(th);
           } else if (n === 'tbl') {
             flushPara(false);
@@ -1402,7 +1402,9 @@ const HWPX = (() => {
     let vshift = 0;
     if (!asChar && !tw2.wrap && pos && (pos.getAttribute('vertRelTo') || 'PARA') === 'PARA') vshift = Math.max(0, Math.round(U.hwp2px(sdim(pos.getAttribute('vertOffset')))));
     const cls = !tw2.wrap && hAlign === 'CENTER' ? ' class="tbl-center"' : !tw2.wrap && hAlign === 'RIGHT' ? ' class="tbl-right"' : '';
-    let html = `<table${cls}${tw2.wrap ? ` data-wrap="${tw2.wrap}"` : ''}${tw2.extra}${tbl.getAttribute('zOrder') ? ` data-z="${+tbl.getAttribute('zOrder')}"` : ''}${lookAttrs(tbl, tw2.wrap, null, true)} ${shift ? ` data-shift="${shift}"` : ''}${vshift ? ` data-vshift="${vshift}"` : ''}${/^(TABLE|NONE)$/.test(tbl.getAttribute('pageBreak') || '') ? ` data-pb="${tbl.getAttribute('pageBreak')}"` : ''} style="width:${Math.round(widths.reduce((a, b) => a + b, 0))}px${shift ? `;margin-left:${shift}px` : ''}"><colgroup>${widths.map((w) => `<col style="width:${Math.round(w * 10) / 10}px">`).join('')}</colgroup><tbody>`;
+    // 한글이 잰 표 높이(쪽 나눔에서 글꼴 차이로 조금 커진 만큼은 봐줌)
+    const hwph = tsz ? Math.round(U.hwp2px(num(tsz.getAttribute('height'), 0))) : 0;
+    let html = `<table${hwph > 0 && hwph < 5000 ? ` data-hwph="${hwph}"` : ''}${cls}${tw2.wrap ? ` data-wrap="${tw2.wrap}"` : ''}${tw2.extra}${tbl.getAttribute('zOrder') ? ` data-z="${+tbl.getAttribute('zOrder')}"` : ''}${lookAttrs(tbl, tw2.wrap, null, true)} ${shift ? ` data-shift="${shift}"` : ''}${vshift ? ` data-vshift="${vshift}"` : ''}${/^(TABLE|NONE)$/.test(tbl.getAttribute('pageBreak') || '') ? ` data-pb="${tbl.getAttribute('pageBreak')}"` : ''} style="width:${Math.round(widths.reduce((a, b) => a + b, 0))}px${shift ? `;margin-left:${shift}px` : ''}"><colgroup>${widths.map((w) => `<col style="width:${Math.round(w * 10) / 10}px">`).join('')}</colgroup><tbody>`;
     for (let r = 0; r < nrows; r++) {
       html += `<tr${heights[r] ? ` style="height:${Math.round(heights[r])}px"` : ''}>`;
       for (const c of cells.filter((x) => x.r === r).sort((a, b) => a.c - b.c)) {
