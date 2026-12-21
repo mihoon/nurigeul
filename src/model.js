@@ -143,7 +143,7 @@ const Model = {
     return {
       font: firstFamily(cs.fontFamily),
       size,
-      bold: parseInt(cs.fontWeight, 10) >= 600,
+      bold: isBoldEl(el, cs),
       italic: cs.fontStyle === 'italic' || cs.fontStyle.startsWith('oblique'),
       underline: deco.underline,
       strike: deco.strike,

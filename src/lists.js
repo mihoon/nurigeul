@@ -184,7 +184,7 @@ const Lists = {
       set('fontSize', cs.fontSize);
       set('fontFamily', cs.fontFamily);
       set('color', cs.color);
-      set('fontWeight', parseInt(cs.fontWeight, 10) >= 600 ? 'bold' : '');
+      set('fontWeight', isBoldEl(from, cs) ? 'bold' : '');
     });
   },
 

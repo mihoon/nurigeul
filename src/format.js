@@ -23,7 +23,7 @@ const Fmt = {
     return {
       font: firstFamily(cs.fontFamily),
       size: Math.round(U.px2pt(parseFloat(cs.fontSize)) * 10) / 10,
-      bold: parseInt(cs.fontWeight, 10) >= 600,
+      bold: isBoldEl(el, cs),
       italic: cs.fontStyle === 'italic',
       underline: deco.underline,
       strike: deco.strike,
@@ -96,7 +96,7 @@ const Fmt = {
     if (!fs.length) return;
     const prop = { bold: ['fontWeight', 'bold', ''], italic: ['fontStyle', 'italic', ''], underline: ['textDecoration', 'underline', ''], strike: ['textDecoration', 'line-through', ''] }[kind];
     if (!prop) return;
-    const cur = (f) => (kind === 'bold' ? parseInt(getComputedStyle(f).fontWeight, 10) >= 600 : kind === 'italic' ? getComputedStyle(f).fontStyle === 'italic' : (f.style.textDecoration || '').includes(prop[1]));
+    const cur = (f) => (kind === 'bold' ? isBoldEl(f) : kind === 'italic' ? getComputedStyle(f).fontStyle === 'italic' : (f.style.textDecoration || '').includes(prop[1]));
     const turnOn = !cur(fs[0]);
     fs.forEach((f) => { f.style[prop[0]] = turnOn ? prop[1] : (kind === 'bold' ? 'normal' : prop[2]); });
   },
@@ -290,7 +290,7 @@ const Fmt = {
         what: v.what,
         char: {
           fontFamily: cs.fontFamily, fontSize: cs.fontSize,
-          fontWeight: cs.fontWeight, fontStyle: cs.fontStyle, color: cs.color,
+          fontWeight: isBoldEl(el, cs) ? 'bold' : cs.fontWeight, fontStyle: cs.fontStyle, color: cs.color,
           letterSpacing: cs.letterSpacing === 'normal' ? '' : cs.letterSpacing,
           textDecoration: [deco.underline && 'underline', deco.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
           backgroundColor: bg || '',
@@ -629,3 +629,64 @@ function charEffects(el) {
   }
   return { shadow, outline, border };
 }
+
+// 굵게인지: 화면용 .sbold(아래 SynthBold)는 굵기를 500으로 바꿔 그리므로 계산된 굵기 대신 직접 지정한 굵기를 따라 올라가며 봄
+function isBoldEl(el, cs, ignoreMark) {
+  const ed = typeof Sel !== 'undefined' && Sel.editor;
+  for (let e = el; e && e.nodeType === 1 && e !== ed; e = e.parentElement) {
+    if (!ignoreMark && e.classList.contains('sbold')) return true;
+    const w = e.style.fontWeight;
+    if (w) return w === 'bold' || w === 'bolder' || parseInt(w, 10) >= 600;
+    if (/^(B|STRONG|TH|H[1-6])$/.test(e.tagName)) return true;
+  }
+  if (ignoreMark) return false;
+  cs = cs || getComputedStyle(el);
+  return (parseInt(cs.fontWeight, 10) || 400) >= 600;
+}
+
+// 굵은 글꼴이 따로 없는 글꼴(굴림·바탕·돋움·궁서 등)의 굵게: 윈도의 크롬은 흉내 낸 굵게에서 글자마다 폭을
+// 약 1/16em 넓혀(font-synthesis로도 안 꺼짐) 한글 2024보다 줄이 길어짐 → 칸의 글이 두 줄이 되고 표가 길어짐.
+// → 그런 글꼴은 화면에서 보통 굵기(500)로 그리고 글자 테두리(text-stroke)로 굵게 보이게 함 — 폭은 보통 글자와 같음.
+// 저장·서식 읽기는 isBoldEl로 원래 굵기를 봄.
+const SynthBold = {
+  cache: new Map(),
+  // 이 글꼴의 굵게가 글자 폭을 넓히는지 (윈도에서만 그럼)
+  widens(fam) {
+    if (!fam) return false;
+    if (this.cache.has(fam)) return this.cache.get(fam);
+    let r = false;
+    try {
+      const sp = document.createElement('span');
+      sp.style.cssText = `position:absolute;left:-9999px;top:0;white-space:nowrap;font-size:20px;font-weight:normal;font-family:"${fam.replace(/"/g, '')}"`;
+      sp.textContent = '가나다라마바사아자차';
+      document.body.append(sp);
+      const a = sp.getBoundingClientRect().width;
+      sp.style.fontWeight = 'bold';
+      const b = sp.getBoundingClientRect().width;
+      sp.remove();
+      r = b - a > 3; // 10글자에 3px 넘게 넓어지면 흉내 굵게
+    } catch { /* 무시 */ }
+    this.cache.set(fam, r);
+    return r;
+  },
+  apply(root) {
+    root = root || Sel.editor;
+    if (!root) return;
+    const seen = new Set();
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+      const el = t.parentElement;
+      if (!el || seen.has(el) || !t.nodeValue.trim()) continue;
+      seen.add(el);
+      const cs = getComputedStyle(el);
+      const fam = firstFamily(cs.fontFamily);
+      const famW = this.widens(fam);
+      const bold = isBoldEl(el, cs, true);
+      const inS = !!(el.parentElement && el.parentElement.closest('.sbold'));
+      const on = bold && famW, rb = bold && !famW && inS, nb = !bold && inS;
+      if (on !== el.classList.contains('sbold')) el.classList.toggle('sbold', on);
+      if (rb !== el.classList.contains('rbold')) el.classList.toggle('rbold', rb);
+      if (nb !== el.classList.contains('nbold')) el.classList.toggle('nbold', nb);
+    }
+  },
+};

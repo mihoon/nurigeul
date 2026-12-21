@@ -468,3 +468,8 @@ body.printing ::selection { background: transparent !important; }
 /* 표 앞뒤 커서 자리 문단: 자리를 차지하지 않음 (한글은 표가 문단 안 한 줄이라 앞뒤 빈 줄이 없음) */
 #editor > p[data-aux] { height: 0; min-height: 0 !important; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0; padding-bottom: 0; }
 @media print { #editor > p[data-aux] { display: none; } }
+
+/* 흉내 굵게가 글자 폭을 넓히는 글꼴(윈도의 굴림·바탕 등): 테두리로 굵게 (폭은 그대로, SynthBold) */
+#editor .sbold { font-weight: 500 !important; -webkit-text-stroke: 0.035em currentColor; }
+#editor .nbold { -webkit-text-stroke: 0; }
+#editor .rbold { font-weight: bold !important; -webkit-text-stroke: 0; }

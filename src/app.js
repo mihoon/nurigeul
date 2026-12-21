@@ -705,6 +705,7 @@ const App = {
       const v = ratio.toFixed(3);
       if (rb.style.lineHeight !== v) rb.style.lineHeight = v;
     }
+    SynthBold.apply();
     Ratio.render();
     LineLock.render();
     WordFit.render();
@@ -1219,6 +1220,7 @@ const App = {
     box.querySelectorAll('span.pgs, wbr').forEach((x) => x.remove());
     box.querySelectorAll('div.pagebreak').forEach((x) => x.style.removeProperty('height'));
     box.querySelectorAll('span.rw, span.jl').forEach((x) => x.replaceWith(...x.childNodes));
+    box.querySelectorAll('.sbold, .nbold, .rbold').forEach((x) => { x.classList.remove('sbold', 'nbold', 'rbold'); if (!x.className) x.removeAttribute('class'); });
     const sb = blockOf(r.startContainer), eb = blockOf(r.endContainer);
     if (!sb || sb !== eb || box.querySelector('p, div, table, li, h1, h2, h3, h4, h5, h6')) return { inline: false, html: box.innerHTML };
     let n = r.commonAncestorContainer;
